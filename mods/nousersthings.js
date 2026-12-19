@@ -1150,88 +1150,7 @@ elements.destroyable_customtemper = {
 	breakInto: ["snow","metal_scrap","oxidized_copper","wire"],
 	noMix: true,
 	movable: false,
-},
-elements.filter.tick = function(pixel) {
-		doDefaults(pixel);
-		if (!pixel.con) { //collect pixel
-			if (Math.random() > 0.2) return;
-			for (var i = 0; i < squareCoords.length; i++) {
-				var coord = squareCoords[i];
-				var x = pixel.x+coord[0];
-				var y = pixel.y+coord[1];
-				let newPixel = getPixel(x, y);
-				if (!newPixel) continue;
-				if (newPixel.element === "filter") {
-					if (!newPixel.filter && pixel.filter) newPixel.filter = pixel.filter;
-					if (!pixel.filter && newPixel.filter) pixel.filter = newPixel.filter;
-				}
-				//if (!elements[newPixel.element].movable) continue;
-				if (!pixel.filter && elements[newPixel.element].movable) {
-					pixel.filter = newPixel.element;
-				} else if(!pixel.filter){continue;}
-				if ((
-					pixel.filter === newPixel.element ||
-					(pixel.filter === elements[newPixel.element].state && elements[newPixel.element].movable)||
-					(pixel.filter.match(/,/) && pixel.filter.split(",").includes(newPixel.element))
-				)) {
-					pixel.con = newPixel;
-					deletePixel(newPixel.x,newPixel.y);
-					pixel.con.x = pixel.x;
-					pixel.con.y = pixel.y;
-					pixel.con.del;
-					pixel.filterTick = pixelTicks;
-					break;
-				}
-			}
-			return;
-		}
-
-		pixel.con.x = pixel.x;
-		pixel.con.y = pixel.y;
-
-		//move pixel
-		let targets;
-		let element = pixel.con.element;
-		//if (elements[element].isGas) { //random direction
-			shuffleArray(squareCoordsShuffle);
-			targets = squareCoordsShuffle;
-		//}
-		//else { //downward, and then randomly diagonally
-		//	if (Math.random() < 0.5) return;
-		//	targets = [[0,1], ...(Math.random() < 0.5 ? [[1,1],[-1,1]] : [[-1,1],[1,1]])];
-		//}
-
-		for (var i = 0; i < targets.length; i++) {
-			var coord = targets[i];
-			var x = pixel.x+coord[0];
-			var y = pixel.y+coord[1];
-			if (isEmpty(x,y)) { //release pixel
-				delete pixel.con.del;
-				pixel.con.x = x;
-				pixel.con.y = y;
-				pixelMap[x][y] = pixel.con;
-				currentPixels.push(pixel.con);
-				pixel.con = null;
-				break;
-			}
-			let newPixel = getPixel(x, y);
-			if (!newPixel) continue;
-			if (elements[newPixel.element].canContain && !newPixel.con && newPixel.filterTick !== pixelTicks) {
-				if (newPixel.filter && newPixel.filter !== pixel.filter) {
-					if (newPixel.filter !== pixel.con.element && !newPixel.filter.split(",").includes(pixel.con.element)) continue
-				}
-				newPixel.con = pixel.con;
-				newPixel.con.x = newPixel.x;
-				newPixel.con.y = newPixel.y;
-				// newPixel.con.del = true; //???
-				newPixel.filterTick = pixelTicks;
-				// delete newPixel.con.del;
-				pixel.con = null;
-				break;
-			}
-		}
-
-	}
+}
 saveElementMigrations.filter = function(pixel) {
     if (pixel.filterType){pixel.filter = pixel.filterType; delete pixel.filterType}
 }
@@ -1503,15 +1422,6 @@ elements.invisiblewall = {
     noMix: true,
     hardness: 1,
 },
-elements.bismuth = {
-    color: ["#818181","#989898","#b0b0b0","#c9c9c9"],
-    behavior: behaviors.WALL,
-    category: "solids",
-    tempHigh: 271.4,
-    stateHigh: "molten_bismuth",
-    density: 9780,
-    state: "solid"
-}
 function RGBtoHSV(r, g, b) {
     if (arguments.length === 1) {
         g = r.g, b = r.b, r = r.r;
@@ -1558,44 +1468,6 @@ function HSVtoRGB(h, s, v) {
         g: Math.round(g * 255),
         b: Math.round(b * 255)
     };
-}
-elements.molten_bismuth = {
-    color: ["#ee8d63", "#ef7e5e", "#f06e5c", "#f05c5c"],
-    behavior: behaviors.MOLTEN,
-    hidden: true,
-    category: "states",
-    state: "liquid",
-    temp: 280,
-    tick: function(pixel){
-        if (pixel.temp <= 261.4){
-            pixel.tHue = ((pixelTicks*1.5)%360)/360;
-            let bismuthsum = 0;
-            for (var i = 0; i < squareCoords.length; i++) {
-                var coord = squareCoords[i];
-                var x = pixel.x+coord[0];
-                var y = pixel.y+coord[1];
-                if (!isEmpty(x, y, true)){
-                  if (pixelMap[x][y].element == "bismuth"){
-                    bismuthsum += 1;
-                    }
-                }
-            }
-            if (pixel.temp <= 210){
-                changePixel(pixel, "bismuth");
-                return;
-            }
-            if (Math.random() < [0.003, 0.8,0.3,0.2,0.003,0.002,0.002,0.4,0.4][bismuthsum]){
-                changePixel(pixel, "bismuth")
-                var rgbResult = HSVtoRGB(pixel.tHue, 0.5-(Math.random()/3), 0.9-((8-bismuthsum)/20));
-                const hexR = rgbResult.r.toString(16).padStart(2, '0');
-                const hexG = rgbResult.g.toString(16).padStart(2, '0');
-                const hexB = rgbResult.b.toString(16).padStart(2, '0');
-                const hexCode = `#${hexR}${hexG}${hexB}`;
-                pixel.color = pixelColorPick(pixel, hexCode)
-            }
-        }
-    },
-    density: 10049,
 }
 function weightedAverage(num1, num2, weight){
     return ((weight * num1)+((1-weight)*num2))

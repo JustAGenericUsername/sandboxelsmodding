@@ -631,8 +631,9 @@ for (var i = 0; i <= 400; i++){
 }
 setInterval(function(){
     if (ctx === null){return}
-    window.clearInterval(tickInterval)
-    window.clearInterval(renderInterval)
+    //window.clearInterval(tickInterval)
+    //window.clearInterval(renderInterval)
+    animation = function(){}
     clearLayers()
     if (pixelMap){pixelMap = [], currentPixels = [], paused = true}
     ctx.fillStyle = "rgb(205, 205, 205)"
