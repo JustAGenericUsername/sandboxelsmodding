@@ -14,6 +14,8 @@ async function _GNPromptText(message, title = "Prompt") {
     })
 }
 settings.hidebuttons ??= []
+settings.hidebuttons = settings.hidebuttons.filter(item => !(["hide_element", "unhide_element", "display_hidden_list"].includes(item)))
+saveSettings()
 elements.hide_element = {
     category: "edit",
     color: "#005763",
@@ -56,4 +58,16 @@ createElementButton = function(element){
         return
     }
     return oldCreateElementButton(element)
+}
+const oldCreateCategoryDiv = createCategoryDiv
+createCategoryDiv = function(category){
+    let valid = false
+    for (let _element in elements){
+        if (!settings.hidebuttons.includes(_element) && elements[_element].category === category){
+            valid = true
+            break
+        }
+    }
+    if (!valid){return}
+    return oldCreateCategoryDiv(category)
 }
