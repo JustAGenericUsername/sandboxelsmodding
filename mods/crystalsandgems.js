@@ -1,4 +1,4 @@
-/// <reference path="L:\Downloads\index.html" />
+/// <reference path="L:\Downloads\indexnew.html" />
 function weightedAverage(num1, num2, weight){
     return ((weight * num1)+((1-weight)*num2))
 }
@@ -366,6 +366,36 @@ function hexToRGBColor(hex){
     let rgb = hexToRGB(hex)
     return `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`
 }
+function basicCrystalTick(pixel, failTemp, failElement, minTemp, crystalElement, crystaltype, density, size, seedChance, growChance, crystalColor){
+    if (pixel.temp < failTemp){
+        changePixel(pixel, failElement)
+        //let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), Math.random())
+        //pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
+    }
+    else if (pixel.temp < minTemp){
+        if (Math.random() < seedChance){
+            addSeed(pixel, crystaltype, density, size)
+            pixel._c = crystalID - 1
+            changePixel(pixel, crystalElement)
+            let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
+            //console.log(newColor)
+            pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
+        }
+        if (Math.random() < growChance){
+            let otherPixel = touchingElementRule(pixel, crystalElement, function(pixel, pixel2){
+                let seed = globalCrystalSeeds[pixel2._c]
+                if (typeof seed == "undefined"){return false}
+                return globalCrystalSeeds[pixel2._c].getGrain(pixel) !== false
+            })
+            if (otherPixel){
+                pixel._c = otherPixel._c
+                changePixel(pixel, crystalElement)
+                let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
+                pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
+            }
+        }
+    }
+}
 elements.molten_alumina = {
     hoverStat: function(pixel){
         if (pixel.crystalType){
@@ -393,47 +423,19 @@ elements.molten_alumina = {
             crystalColor = ["#dff04d","#809e34"]
             pixel.crystalType = "yellow-green sapphire"
         }
-        if (pixel.temp < 2010){
-            changePixel(pixel, "alumina")
-            let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), Math.random())
-            pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-        }
-        else if (pixel.temp < 2045){
-            if (Math.random() < 0.00001){
-                addSeed(pixel, "manhattan voronoi", 80, 15)
-                pixel._c = crystalID - 1
-                changePixel(pixel, "corundum")
-                let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                //console.log(newColor)
-                pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-            }
-            if (Math.random() < 0.01){
-                let otherPixel = touchingElementRule(pixel, "corundum", function(pixel, pixel2){
-                    let seed = globalCrystalSeeds[pixel2._c]
-                    if (typeof seed == "undefined"){return false}
-                    return globalCrystalSeeds[pixel2._c].getGrain(pixel) !== false
-                })
-                if (otherPixel){
-                    pixel._c = otherPixel._c
-                    changePixel(pixel, "corundum")
-                    let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                    pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-                }
-            }
-        } else {
-            for (let i of squareCoords){
-                let x = pixel.x + i[0]
-                let y = pixel.y + i[1]
-                if (!isEmpty(x, y, true)){
-                    let otherPixel = pixelMap[x][y]
-                    let impurity = impurityAliases[otherPixel.element]
-                    if (["titanium", "chromium", "magnesium_oxide", "iron"].includes(impurity)){
-                        pixel.impurities[impurity] = true
-                        if (Math.random() < 0.002){
-                            deletePixel(x, y)
-                        }
-                        if (pixel.impurities["magnesium_oxide"]){changePixel(pixel, "molten_spinel")}
+       basicCrystalTick(pixel, 2010, "alumina", 2045, "corundum", "manhattan voronoi", 80, 15, 0.00001, 0.01, crystalColor)
+        for (let i of squareCoords){
+            let x = pixel.x + i[0]
+            let y = pixel.y + i[1]
+            if (!isEmpty(x, y, true)){
+                let otherPixel = pixelMap[x][y]
+                let impurity = impurityAliases[otherPixel.element]
+                if (["titanium", "chromium", "magnesium_oxide", "iron"].includes(impurity)){
+                    pixel.impurities[impurity] = true
+                    if (Math.random() < 0.002){
+                        deletePixel(x, y)
                     }
+                    if (pixel.impurities["magnesium_oxide"]){changePixel(pixel, "molten_spinel")}
                 }
             }
         }
@@ -468,7 +470,10 @@ elements.titanium = {
     hardness: 0.97,
     stateHigh: "molten_titanium",
     forceAutoGen: true,
-    conduct: 0.95
+    conduct: 0.95,
+    reactions: {
+        "oxygen": {elem1: "titanium_dioxide", elem2: null}
+    }
 }
 generateDebris("titanium", "scrap")
 elements.chromium = {
@@ -525,39 +530,22 @@ elements.magnesium_oxide = {
         "diamond": {elem1: "magnesium", elem2: "carbon_dioxide", tempMin: 900}
     }
 }
+elements.magnesium.reactions = {
+		"water": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"steam": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.05 },
+		"salt_water": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"sugar_water": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"dirty_water": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"seltzer": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"pool_water": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+		"nut_milk": { elem1:"magnesium_oxide", elem2:"hydrogen", chance:0.01 },
+        "oxygen": {elem1: "magnesium_oxide", elem2: null, chance: 0.1}
+	}
 elements.molten_titanium_dioxide = {
     tempLow: null,
     tick: function(pixel){
         crystalColor = ["#270101", "#9E0F07"]
-        if (pixel.temp < 1800){
-            changePixel(pixel, "titanium_dioxide")
-            let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), Math.random())
-            pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-        }
-        else if (pixel.temp < 1840){
-            if (Math.random() < 0.00001){
-                addSeed(pixel, "linear", 4, 20)
-                pixel._c = crystalID - 1
-                changePixel(pixel, "rutile")
-                let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-                return
-            }
-            if (Math.random() < 0.01){
-                let otherPixel = touchingElementRule(pixel, "rutile", function(pixel, pixel2){
-                    let seed = globalCrystalSeeds[pixel2._c]
-                    if (typeof seed == "undefined"){return false}
-                    return globalCrystalSeeds[pixel2._c].getGrain(pixel) !== false
-                })
-                if (otherPixel){
-                    pixel._c = otherPixel._c
-                    changePixel(pixel, "rutile")
-                    //console.log(globalCrystalSeeds[pixel._c].getGrain(pixel))
-                    let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                    pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-                }
-            }
-        }
+        basicCrystalTick(pixel, 1800, titanium_dioxide, 1840, "rutile", "linear", 4, 20, 0.00001, 0.01, crystalColor)
     }
 }
 elements.spinel = {
@@ -582,6 +570,7 @@ elements.spinel = {
 }
 elements.molten_spinel = {
     tempLow: null,
+    temp: 2140,
     hoverStat: function(pixel){
         if (pixel.crystalType){
             return pixel.crystalType.toUpperCase()
@@ -604,48 +593,40 @@ elements.molten_spinel = {
             crystalColor = ["#FF4F9B","#550B18"]
             pixel.crystalType = "red spinel"
         }
-        if (pixel.temp < 2080){
-            changePixel(pixel, "spinel")
-            let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), Math.random())
-            pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-        }
-        else if (pixel.temp < 2130){
-            if (Math.random() < 0.00001){
-                addSeed(pixel, "cubic", 50, 60)
-                pixel._c = crystalID - 1
-                changePixel(pixel, "spinel")
-                let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                //console.log(newColor)
-                pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-            }
-            if (Math.random() < 0.1){
-                let otherPixel = touchingElementRule(pixel, "spinel", function(pixel, pixel2){
-                    let seed = globalCrystalSeeds[pixel2._c]
-                    if (typeof seed == "undefined"){return false}
-                    return globalCrystalSeeds[pixel2._c].getGrain(pixel) !== false
-                })
-                if (otherPixel){
-                    pixel._c = otherPixel._c
-                    changePixel(pixel, "spinel")
-                    let newColor = weightedAverageColor(hexToRGB(crystalColor[0]),hexToRGB(crystalColor[1]), globalCrystalSeeds[pixel._c].getGrain(pixel))
-                    pixel.color = hexToRGBColor(RGBToHex([newColor.r, newColor.g, newColor.b]))
-                }
-            }
-        } else {
-            for (let i of squareCoords){
-                let x = pixel.x + i[0]
-                let y = pixel.y + i[1]
-                if (!isEmpty(x, y, true)){
-                    let otherPixel = pixelMap[x][y]
-                    let impurity = impurityAliases[otherPixel.element]
-                    if (["chromium", "iron"].includes(impurity)){
-                        pixel.impurities[impurity] = true
-                        if (Math.random() < 0.002){
-                            deletePixel(x, y)
-                        }
+        basicCrystalTick(pixel, 2080, "alumina", 2130, "spinel", "cubic", 50, 60, 0.00001, 0.1, crystalColor)
+        for (let i of squareCoords){
+            let x = pixel.x + i[0]
+            let y = pixel.y + i[1]
+            if (!isEmpty(x, y, true)){
+                let otherPixel = pixelMap[x][y]
+                let impurity = impurityAliases[otherPixel.element]
+                if (["chromium", "iron"].includes(impurity)){
+                    pixel.impurities[impurity] = true
+                    if (Math.random() < 0.002){
+                        deletePixel(x, y)
                     }
                 }
             }
         }
     }
+}
+elements.chromite = {
+    category: "crystals and gems",
+    color: ["#A7A373", "#877F59", "#675D42", "#483E2C", "#292218"],
+    state: "solid",
+    behavior: behaviors.WALL,
+    tempHigh: 1850,
+    density: 4500,
+    reactions: {
+        "alumina": {elem1: "chromium_scrap", elem2: "slag", tempMin: 800, temp: 200},
+        "molten_alumina": {elem1: "chromium_scrap", elem2: "slag", tempMin: 800, temp: 200}
+    },
+    forceAutoGen: true,
+    stateHigh: "molten_chromite"
+}
+elements.molten_chromite = {
+    reactions: {
+        "alumina": {elem1: "chromium_scrap", elem2: "slag", tempMin: 800, temp: 200},
+        "molten_alumina": {elem1: "chromium_scrap", elem2: "slag", tempMin: 800, temp: 200}
+    } 
 }
